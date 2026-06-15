@@ -50,6 +50,14 @@ export default function ReportDetail() {
   const [translating, setTranslating] = useState(false);
   const [tab, setTab] = useState<Tab>("summary");
   const [showPicker, setShowPicker] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+
+  // Stop speech when leaving the screen
+  useEffect(() => {
+    return () => {
+      Speech.stop();
+    };
+  }, []);
 
   const loadReport = useCallback(async () => {
     if (!token || !id) return;
@@ -91,6 +99,53 @@ export default function ReportDetail() {
     router.back();
   };
 
+  const langCode = language.code.toLowerCase();
+  const analysis: Analysis | undefined =
+    report?.analyses?.[langCode] || report?.analyses?.en || Object.values(report?.analyses || {})[0];
+
+  // Build text for TTS based on current tab (must be before any early return)
+  const speechText = useMemo(() => {
+    if (!analysis) return "";
+    const labelFor = (s: string) =>
+      s === "high" ? t("high") : s === "low" ? t("low") : t("normal");
+    if (tab === "summary") {
+      const parts: string[] = [analysis.title || "", analysis.summary || ""];
+      if (analysis.recommendations?.length) {
+        parts.push(`${t("recommendations")}: ${analysis.recommendations.join(". ")}`);
+      }
+      if (analysis.warnings?.length) {
+        parts.push(`${t("warnings")}: ${analysis.warnings.join(". ")}`);
+      }
+      return parts.filter(Boolean).join(". ");
+    }
+    if (tab === "medicines") {
+      return (analysis.medicines || [])
+        .map((m) => `${m.name}. ${t("dosage")} ${m.dosage}. ${t("timing")} ${m.timing}. ${m.purpose || ""}`)
+        .join(". ");
+    }
+    return (analysis.lab_values || [])
+      .map((lv) => `${lv.name}: ${lv.value} ${lv.unit || ""}. ${labelFor(lv.status)}. ${lv.meaning || ""}`)
+      .join(". ");
+  }, [analysis, tab, t]);
+
+  const handleSpeak = async () => {
+    if (speaking) {
+      await Speech.stop();
+      setSpeaking(false);
+      return;
+    }
+    if (!speechText.trim()) return;
+    setSpeaking(true);
+    Speech.speak(speechText, {
+      language: language.code,
+      pitch: 1.0,
+      rate: 0.95,
+      onDone: () => setSpeaking(false),
+      onStopped: () => setSpeaking(false),
+      onError: () => setSpeaking(false),
+    });
+  };
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -110,10 +165,6 @@ export default function ReportDetail() {
       </View>
     );
   }
-
-  const langCode = language.code.toLowerCase();
-  const analysis: Analysis | undefined =
-    report.analyses?.[langCode] || report.analyses?.en || Object.values(report.analyses || {})[0];
 
   if (!analysis) {
     return (
@@ -156,17 +207,35 @@ export default function ReportDetail() {
         </View>
 
         {/* Language pill - tap to change */}
-        <Pressable
-          onPress={() => setShowPicker(true)}
-          style={styles.langPill}
-          testID="report-language-pill"
-        >
-          <Ionicons name="language" size={16} color={theme.colors.brand} />
-          <Text style={styles.langPillText}>
-            {language.native} <Text style={styles.langPillSubtle}>· {language.name}</Text>
-          </Text>
-          <Ionicons name="swap-horizontal" size={16} color={theme.colors.brand} />
-        </Pressable>
+        <View style={styles.controlRow}>
+          <Pressable
+            onPress={() => setShowPicker(true)}
+            style={styles.langPill}
+            testID="report-language-pill"
+          >
+            <Ionicons name="language" size={16} color={theme.colors.brand} />
+            <Text style={styles.langPillText} numberOfLines={1}>
+              {language.native} <Text style={styles.langPillSubtle}>· {language.name}</Text>
+            </Text>
+            <Ionicons name="swap-horizontal" size={16} color={theme.colors.brand} />
+          </Pressable>
+
+          <Pressable
+            onPress={handleSpeak}
+            style={[styles.listenBtn, speaking && styles.listenBtnActive]}
+            disabled={translating || !analysis}
+            testID="listen-btn"
+          >
+            <Ionicons
+              name={speaking ? "stop" : "volume-high"}
+              size={18}
+              color={speaking ? theme.colors.onBrand : theme.colors.brand}
+            />
+            <Text style={[styles.listenBtnText, speaking && { color: theme.colors.onBrand }]}>
+              {speaking ? "Stop" : "Listen"}
+            </Text>
+          </Pressable>
+        </View>
 
         {translating ? (
           <View style={styles.translatingBar}>
@@ -321,8 +390,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: theme.typography.lg, fontWeight: "700", color: theme.colors.onSurface },
   headerDate: { fontSize: theme.typography.sm, color: theme.colors.onSurfaceSecondary },
   langPill: {
-    marginHorizontal: theme.spacing.lg,
-    marginTop: theme.spacing.md,
+    flex: 1,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 10,
     backgroundColor: theme.colors.brandTertiary,
@@ -331,6 +399,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  controlRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing.sm,
+    marginHorizontal: theme.spacing.lg,
+    marginTop: theme.spacing.md,
+  },
+  listenBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 10,
+    backgroundColor: theme.colors.brandTertiary,
+    borderRadius: theme.radius.pill,
+    minWidth: 92,
+    justifyContent: "center",
+  },
+  listenBtnActive: { backgroundColor: theme.colors.brand },
+  listenBtnText: { fontSize: theme.typography.base, color: theme.colors.brand, fontWeight: "700" },
   langPillText: { flex: 1, fontSize: theme.typography.base, fontWeight: "600", color: theme.colors.onBrandTertiary },
   langPillSubtle: { fontWeight: "400", opacity: 0.7, fontSize: theme.typography.sm },
   translatingBar: {
