@@ -36,6 +36,13 @@ db = client[os.environ["DB_NAME"]]
 EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
 EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
+# Billing config
+MERCHANT_UPI_ID = os.environ.get("MERCHANT_UPI_ID", "mediclear@upi")
+MERCHANT_NAME = os.environ.get("MERCHANT_NAME", "MediClear")
+PRICE_PER_SCAN = int(os.environ.get("PRICE_PER_SCAN", "5"))
+PRICE_MONTHLY = int(os.environ.get("PRICE_MONTHLY", "49"))
+FREE_QUOTA = int(os.environ.get("FREE_QUOTA", "3"))
+
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
@@ -89,6 +96,103 @@ class ReminderOut(ReminderIn):
     id: str
     user_id: str
     created_at: str
+
+
+class BillingStatus(BaseModel):
+    free_used: int
+    free_total: int
+    paid_credits: int
+    subscription_until: Optional[str] = None
+    is_subscribed: bool
+    can_analyze: bool
+    price_per_scan: int
+    price_monthly: int
+    currency: str = "INR"
+
+
+class OrderIn(BaseModel):
+    plan: str  # "scan" | "monthly"
+
+
+class OrderOut(BaseModel):
+    id: str
+    plan: str
+    amount: int
+    currency: str
+    status: str
+    upi_uri: str
+    upi_id: str
+    merchant_name: str
+    txn_ref: str
+    created_at: str
+
+
+class ConfirmOrderIn(BaseModel):
+    utr: Optional[str] = ""  # UPI Transaction Reference user types in
+
+
+# --------------- Billing helpers ---------------
+def is_subscribed(user: dict) -> bool:
+    sub = user.get("subscription_until")
+    if not sub:
+        return False
+    if isinstance(sub, str):
+        try:
+            sub = datetime.fromisoformat(sub.replace("Z", "+00:00"))
+        except Exception:
+            return False
+    if sub.tzinfo is None:
+        sub = sub.replace(tzinfo=timezone.utc)
+    return sub > datetime.now(timezone.utc)
+
+
+def billing_status_for(user: dict) -> BillingStatus:
+    free_used = int(user.get("free_credits_used", 0) or 0)
+    paid_credits = int(user.get("paid_credits", 0) or 0)
+    sub_until = user.get("subscription_until")
+    if isinstance(sub_until, datetime):
+        sub_until_str = sub_until.replace(tzinfo=sub_until.tzinfo or timezone.utc).isoformat()
+    elif isinstance(sub_until, str):
+        sub_until_str = sub_until
+    else:
+        sub_until_str = None
+    subscribed = is_subscribed(user)
+    can = subscribed or paid_credits > 0 or free_used < FREE_QUOTA
+    return BillingStatus(
+        free_used=min(free_used, FREE_QUOTA),
+        free_total=FREE_QUOTA,
+        paid_credits=paid_credits,
+        subscription_until=sub_until_str,
+        is_subscribed=subscribed,
+        can_analyze=can,
+        price_per_scan=PRICE_PER_SCAN,
+        price_monthly=PRICE_MONTHLY,
+    )
+
+
+async def consume_quota(user: dict) -> str:
+    """Decrement user's quota. Returns the source used: 'subscription' | 'paid' | 'free'.
+    Raises HTTPException(402) if no quota remaining."""
+    if is_subscribed(user):
+        return "subscription"
+    paid = int(user.get("paid_credits", 0) or 0)
+    if paid > 0:
+        await db.users.update_one({"user_id": user["user_id"]}, {"$inc": {"paid_credits": -1}})
+        return "paid"
+    free_used = int(user.get("free_credits_used", 0) or 0)
+    if free_used < FREE_QUOTA:
+        await db.users.update_one({"user_id": user["user_id"]}, {"$inc": {"free_credits_used": 1}})
+        return "free"
+    raise HTTPException(status_code=402, detail="No analysis quota remaining")
+
+
+async def refund_quota(user_id: str, source: str) -> None:
+    """Refund a credit consumed because the AI analysis failed."""
+    if source == "paid":
+        await db.users.update_one({"user_id": user_id}, {"$inc": {"paid_credits": 1}})
+    elif source == "free":
+        await db.users.update_one({"user_id": user_id}, {"$inc": {"free_credits_used": -1}})
+    # Subscription: nothing to refund
 
 
 # ---------------- Auth helpers ----------------
@@ -156,6 +260,11 @@ async def auth_google(payload: GoogleAuthIn):
         )
 
     expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+
+    # Single-device login: invalidate any existing sessions for this user
+    # so previous device sessions are kicked out on next request (returns 401).
+    await db.user_sessions.delete_many({"user_id": user_id})
+
     await db.user_sessions.update_one(
         {"session_token": session_token},
         {

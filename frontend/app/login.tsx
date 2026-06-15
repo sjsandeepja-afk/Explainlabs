@@ -44,11 +44,18 @@ async function processSessionFromUrl(url: string): Promise<string | null> {
 
 export default function Login() {
   const router = useRouter();
-  const { user, signInWithSessionId } = useAuth();
+  const { user, signInWithSessionId, kickedOut, clearKickedOut } = useAuth();
   const { language } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showLangPicker, setShowLangPicker] = useState(false);
+
+  // Show a one-time notice if user was signed out because another device signed in
+  useEffect(() => {
+    if (kickedOut) {
+      setError("You were signed out because this account signed in on another device.");
+    }
+  }, [kickedOut]);
 
   // Web: parse session_id from URL on mount
   useEffect(() => {
@@ -76,6 +83,7 @@ export default function Login() {
 
   const handleGoogleAuth = async () => {
     setError(null);
+    clearKickedOut();
     setBusy(true);
     try {
       const redirect = getRedirectUrl();

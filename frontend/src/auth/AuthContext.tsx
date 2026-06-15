@@ -56,16 +56,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [kickedOut, setKickedOut] = useState(false);
+  const tokenRef = useRef<string | null>(null);
+  tokenRef.current = token;
 
-  const fetchMe = useCallback(async (tok: string): Promise<User | null> => {
+  const fetchMe = useCallback(async (tok: string): Promise<{ user: User | null; status: number }> => {
     try {
       const res = await fetch(`${BACKEND_URL}/api/auth/me`, {
         headers: { Authorization: `Bearer ${tok}` },
       });
-      if (!res.ok) return null;
-      return (await res.json()) as User;
+      if (!res.ok) return { user: null, status: res.status };
+      return { user: (await res.json()) as User, status: 200 };
     } catch {
-      return null;
+      return { user: null, status: 0 };
     }
   }, []);
 
@@ -77,14 +80,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
-    const me = await fetchMe(tok);
+    const { user: me, status } = await fetchMe(tok);
     if (me) {
       setUser(me);
       setToken(tok);
     } else {
+      // 401 = session killed (another device logged in or token expired)
       await writeToken(null);
       setUser(null);
       setToken(null);
+      if (status === 401) setKickedOut(true);
     }
     setLoading(false);
   }, [fetchMe]);
@@ -92,6 +97,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Re-verify session when app returns to foreground — if someone else logged
+  // in on another device, this user gets signed out automatically.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active" && tokenRef.current) {
+        (async () => {
+          const { user: me, status } = await fetchMe(tokenRef.current!);
+          if (!me && status === 401) {
+            await writeToken(null);
+            setUser(null);
+            setToken(null);
+            setKickedOut(true);
+          }
+        })();
+      }
+    });
+    return () => sub.remove();
+  }, [fetchMe]);
 
   const signInWithSessionId = useCallback(async (sessionId: string): Promise<User | null> => {
     const res = await fetch(`${BACKEND_URL}/api/auth/google`, {
@@ -104,25 +128,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await writeToken(data.session_token);
     setToken(data.session_token);
     setUser(data.user);
+    setKickedOut(false);
     return data.user;
   }, []);
 
-  const signOut = useCallback(async () => {
-    if (token) {
-      try {
-        await fetch(`${BACKEND_URL}/api/auth/logout`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      } catch {}
-    }
-    await writeToken(null);
-    setUser(null);
-    setToken(null);
-  }, [token]);
+  const signOut = useCallback(
+    async (opts?: { silent?: boolean; kicked?: boolean }) => {
+      const t = tokenRef.current;
+      if (t && !opts?.silent) {
+        try {
+          await fetch(`${BACKEND_URL}/api/auth/logout`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${t}` },
+          });
+        } catch {}
+      }
+      await writeToken(null);
+      setUser(null);
+      setToken(null);
+      if (opts?.kicked) setKickedOut(true);
+    },
+    []
+  );
+
+  const clearKickedOut = useCallback(() => setKickedOut(false), []);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, signInWithSessionId, signOut, refresh }}>
+    <AuthContext.Provider
+      value={{ user, token, loading, kickedOut, signInWithSessionId, signOut, clearKickedOut, refresh }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -142,5 +176,18 @@ export function api(path: string, token: string | null, init: RequestInit = {}) 
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers || {}),
     },
+  }).then(async (res) => {
+    // Global 401 handler — session killed (another device or expired).
+    if (res.status === 401 && token) {
+      try {
+        await writeToken(null);
+      } catch {}
+      try {
+        // Notify any listeners (AuthContext checks token via AppState too).
+        // Fire a custom event-like global flag readable by app screens if needed.
+        (globalThis as any).__mediclear_kicked_out = Date.now();
+      } catch {}
+    }
+    return res;
   });
 }

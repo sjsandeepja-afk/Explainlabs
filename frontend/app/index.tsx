@@ -5,14 +5,14 @@ import { useAuth } from "@/src/auth/AuthContext";
 import { theme } from "@/src/theme";
 
 export default function Index() {
-  const { user, loading } = useAuth();
+  const { user, loading, kickedOut } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
     if (loading) return;
     if (user) router.replace("/(tabs)");
     else router.replace("/login");
-  }, [loading, user, router]);
+  }, [loading, user, router, kickedOut]);
 
   return (
     <View style={styles.container} testID="splash-screen">
