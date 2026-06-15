@@ -98,23 +98,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refresh();
   }, [refresh]);
 
-  // Re-verify session when app returns to foreground — if someone else logged
-  // in on another device, this user gets signed out automatically.
+  // Re-verify session when app returns to foreground AND every 30s while
+  // foreground. If someone else logged in on another device, this user gets
+  // signed out quickly (no simultaneous active sessions ever).
   useEffect(() => {
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    const verifyNow = async () => {
+      const tok = tokenRef.current;
+      if (!tok) return;
+      const { user: me, status } = await fetchMe(tok);
+      if (!me && status === 401) {
+        await writeToken(null);
+        setUser(null);
+        setToken(null);
+        setKickedOut(true);
+      }
+    };
+
+    const startPolling = () => {
+      if (interval) return;
+      interval = setInterval(verifyNow, 30000);
+    };
+    const stopPolling = () => {
+      if (interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+
+    // Start polling immediately if currently active
+    if (AppState.currentState === "active") startPolling();
+
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active" && tokenRef.current) {
-        (async () => {
-          const { user: me, status } = await fetchMe(tokenRef.current!);
-          if (!me && status === 401) {
-            await writeToken(null);
-            setUser(null);
-            setToken(null);
-            setKickedOut(true);
-          }
-        })();
+      if (state === "active") {
+        verifyNow();
+        startPolling();
+      } else {
+        stopPolling();
       }
     });
-    return () => sub.remove();
+
+    return () => {
+      sub.remove();
+      stopPolling();
+    };
   }, [fetchMe]);
 
   const signInWithSessionId = useCallback(async (sessionId: string): Promise<User | null> => {
