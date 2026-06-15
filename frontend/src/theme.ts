@@ -1,0 +1,35 @@
+export const theme = {
+  colors: {
+    surface: "#FAFAF9",
+    onSurface: "#1C1917",
+    surfaceSecondary: "#F5F5F4",
+    onSurfaceSecondary: "#44403C",
+    surfaceTertiary: "#E7E5E4",
+    onSurfaceTertiary: "#57534E",
+    surfaceInverse: "#1C1917",
+    onSurfaceInverse: "#FAFAF9",
+    brand: "#2E5A44",
+    brandSecondary: "#3F7A5C",
+    brandTertiary: "#E2ECE7",
+    onBrand: "#FFFFFF",
+    onBrandTertiary: "#1E3A2C",
+    success: "#285C42",
+    warning: "#8A6112",
+    error: "#8A2E2E",
+    info: "#4A524E",
+    border: "#E7E5E4",
+    borderStrong: "#D6D3D1",
+  },
+  spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, "2xl": 32, "3xl": 48 },
+  radius: { sm: 6, md: 12, lg: 20, pill: 999 },
+  typography: {
+    sm: 12,
+    base: 14,
+    lg: 16,
+    xl: 20,
+    "2xl": 24,
+    "3xl": 30,
+  },
+} as const;
+
+export type Theme = typeof theme;
