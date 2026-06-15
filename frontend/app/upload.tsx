@@ -41,6 +41,11 @@ export default function UploadModal() {
           language_name: language.name,
         }),
       });
+      if (res.status === 402) {
+        setAnalyzing(false);
+        router.replace({ pathname: "/paywall", params: { reason: "out-of-credits" } } as any);
+        return;
+      }
       if (!res.ok) {
         const errBody = await res.text();
         console.warn("analyze failed", errBody);

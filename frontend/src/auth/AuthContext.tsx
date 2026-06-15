@@ -10,6 +10,8 @@ export type User = {
   email: string;
   name: string;
   picture?: string | null;
+  session_started_at?: string | null;
+  device_label?: string | null;
 };
 
 type AuthState = {
@@ -146,10 +148,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [fetchMe]);
 
   const signInWithSessionId = useCallback(async (sessionId: string): Promise<User | null> => {
+    let deviceLabel = "Unknown device";
+    try {
+      if (Platform.OS === "web") {
+        const ua = (globalThis as any).navigator?.userAgent || "Web";
+        deviceLabel = `Web · ${String(ua).slice(0, 60)}`;
+      } else {
+        deviceLabel = `${Platform.OS === "ios" ? "iOS" : "Android"} · ${String(Platform.Version)}`;
+      }
+    } catch {}
     const res = await fetch(`${BACKEND_URL}/api/auth/google`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: sessionId }),
+      body: JSON.stringify({ session_id: sessionId, device_label: deviceLabel }),
     });
     if (!res.ok) return null;
     const data = await res.json();

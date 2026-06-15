@@ -50,6 +50,7 @@ api_router = APIRouter(prefix="/api")
 # ---------------- Models ----------------
 class GoogleAuthIn(BaseModel):
     session_id: str
+    device_label: Optional[str] = None
 
 
 class UserOut(BaseModel):
@@ -57,6 +58,8 @@ class UserOut(BaseModel):
     email: str
     name: str
     picture: Optional[str] = None
+    session_started_at: Optional[str] = None
+    device_label: Optional[str] = None
 
 
 class AnalyzeReportIn(BaseModel):
@@ -212,6 +215,7 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
     user = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+    user["_session"] = session  # piggy-back for /me
     return user
 
 
@@ -273,6 +277,7 @@ async def auth_google(payload: GoogleAuthIn):
                 "user_id": user_id,
                 "expires_at": expires_at,
                 "created_at": datetime.now(timezone.utc),
+                "device_label": payload.device_label or "Unknown device",
             }
         },
         upsert=True,
@@ -291,11 +296,21 @@ async def auth_google(payload: GoogleAuthIn):
 
 @api_router.get("/auth/me", response_model=UserOut)
 async def auth_me(user: dict = Depends(get_current_user)):
+    sess = user.get("_session") or {}
+    started = sess.get("created_at")
+    if isinstance(started, datetime):
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        started_str = started.isoformat()
+    else:
+        started_str = None
     return UserOut(
         user_id=user["user_id"],
         email=user["email"],
         name=user.get("name", ""),
         picture=user.get("picture"),
+        session_started_at=started_str,
+        device_label=sess.get("device_label"),
     )
 
 
@@ -402,22 +417,140 @@ async def analyze_with_gemini(language_name: str, image_b64: Optional[str], mime
         }
 
 
+# ---------------- Billing routes ----------------
+@api_router.get("/billing/status", response_model=BillingStatus)
+async def billing_status_route(user: dict = Depends(get_current_user)):
+    return billing_status_for(user)
+
+
+def _upi_uri(amount: int, note: str, txn_ref: str) -> str:
+    from urllib.parse import quote
+    return (
+        f"upi://pay?pa={quote(MERCHANT_UPI_ID)}"
+        f"&pn={quote(MERCHANT_NAME)}"
+        f"&am={amount}"
+        f"&cu=INR"
+        f"&tn={quote(note)}"
+        f"&tr={quote(txn_ref)}"
+    )
+
+
+@api_router.post("/billing/orders", response_model=OrderOut)
+async def create_order(payload: OrderIn, user: dict = Depends(get_current_user)):
+    plan = (payload.plan or "").lower()
+    if plan == "scan":
+        amount = PRICE_PER_SCAN
+        note = f"MediClear 1 scan credit"
+    elif plan == "monthly":
+        amount = PRICE_MONTHLY
+        note = f"MediClear monthly subscription"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid plan")
+
+    order_id = f"ord_{uuid.uuid4().hex[:12]}"
+    txn_ref = f"MC{uuid.uuid4().hex[:10].upper()}"
+    upi_uri = _upi_uri(amount, note, txn_ref)
+    now = datetime.now(timezone.utc)
+    doc = {
+        "id": order_id,
+        "user_id": user["user_id"],
+        "plan": plan,
+        "amount": amount,
+        "currency": "INR",
+        "status": "pending",
+        "upi_uri": upi_uri,
+        "upi_id": MERCHANT_UPI_ID,
+        "merchant_name": MERCHANT_NAME,
+        "txn_ref": txn_ref,
+        "created_at": now.isoformat(),
+        "utr": "",
+    }
+    await db.orders.insert_one(doc)
+    return OrderOut(
+        id=doc["id"], plan=plan, amount=amount, currency="INR",
+        status="pending", upi_uri=upi_uri, upi_id=MERCHANT_UPI_ID,
+        merchant_name=MERCHANT_NAME, txn_ref=txn_ref, created_at=doc["created_at"],
+    )
+
+
+@api_router.post("/billing/orders/{order_id}/confirm", response_model=BillingStatus)
+async def confirm_order(order_id: str, payload: ConfirmOrderIn, user: dict = Depends(get_current_user)):
+    order = await db.orders.find_one({"id": order_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    if order["status"] == "paid":
+        # already credited; just return latest status
+        fresh = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
+        return billing_status_for(fresh or user)
+
+    # Mark order as paid + record UTR (manual UPI mode — trust user click;
+    # merchant verifies in UPI app history later).
+    await db.orders.update_one(
+        {"id": order_id},
+        {"$set": {
+            "status": "paid",
+            "utr": (payload.utr or "").strip(),
+            "paid_at": datetime.now(timezone.utc).isoformat(),
+        }},
+    )
+
+    # Credit user
+    if order["plan"] == "scan":
+        await db.users.update_one({"user_id": user["user_id"]}, {"$inc": {"paid_credits": 1}})
+    elif order["plan"] == "monthly":
+        # Extend subscription by 30 days from now (or from current end if active)
+        existing = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
+        base = datetime.now(timezone.utc)
+        if existing and is_subscribed(existing):
+            sub = existing["subscription_until"]
+            if isinstance(sub, str):
+                sub = datetime.fromisoformat(sub.replace("Z", "+00:00"))
+            if sub.tzinfo is None:
+                sub = sub.replace(tzinfo=timezone.utc)
+            base = sub
+        new_until = (base + timedelta(days=30)).isoformat()
+        await db.users.update_one(
+            {"user_id": user["user_id"]},
+            {"$set": {"subscription_until": new_until}},
+        )
+
+    fresh = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    return billing_status_for(fresh or user)
+
+
+@api_router.get("/billing/orders")
+async def list_orders(user: dict = Depends(get_current_user)):
+    docs = await db.orders.find({"user_id": user["user_id"]}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return docs
+
+
 # ---------------- Report routes ----------------
 @api_router.post("/reports/analyze", response_model=ReportOut)
 async def analyze_report(payload: AnalyzeReportIn, user: dict = Depends(get_current_user)):
     if not payload.image_base64 and not payload.pdf_base64:
         raise HTTPException(status_code=400, detail="Provide image_base64 or pdf_base64")
 
+    # ---- Billing gate ----
+    source = await consume_quota(user)
+
     user_lang = (payload.language or "en").lower()
     user_lang_name = payload.language_name or "English"
 
-    # Always generate English (for default UI fallback) + user's chosen language
-    analysis_en = await analyze_with_gemini("English", payload.image_base64, payload.mime_type, payload.pdf_base64)
-    analyses = {"en": analysis_en}
-    if user_lang != "en":
-        analyses[user_lang] = await analyze_with_gemini(
-            user_lang_name, payload.image_base64, payload.mime_type, payload.pdf_base64
-        )
+    try:
+        # Always generate English (for default UI fallback) + user's chosen language
+        analysis_en = await analyze_with_gemini("English", payload.image_base64, payload.mime_type, payload.pdf_base64)
+        analyses = {"en": analysis_en}
+        if user_lang != "en":
+            analyses[user_lang] = await analyze_with_gemini(
+                user_lang_name, payload.image_base64, payload.mime_type, payload.pdf_base64
+            )
+    except HTTPException:
+        await refund_quota(user["user_id"], source)
+        raise
+    except Exception as e:
+        await refund_quota(user["user_id"], source)
+        logger.error(f"analyze failed, refunded {source}: {e}")
+        raise HTTPException(status_code=502, detail="AI analysis failed. Your credit has been refunded.")
 
     report_id = f"rep_{uuid.uuid4().hex[:12]}"
     title = payload.title or analyses.get(user_lang, analysis_en).get("title") or "Medical Report"
