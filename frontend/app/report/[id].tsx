@@ -51,6 +51,17 @@ export default function ReportDetail() {
   const [tab, setTab] = useState<Tab>("summary");
   const [showPicker, setShowPicker] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [showVoicePicker, setShowVoicePicker] = useState(false);
+  const [voiceId, setVoiceId] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+
+  // Load saved voice for current language
+  useEffect(() => {
+    (async () => {
+      const v = await getSavedVoiceId(language.code);
+      setVoiceId(v);
+    })();
+  }, [language.code]);
 
   // Stop speech when leaving the screen
   useEffect(() => {
@@ -201,6 +212,13 @@ export default function ReportDetail() {
               })}
             </Text>
           </View>
+          <Pressable onPress={handleShare} style={styles.iconBtn} disabled={sharing} testID="share-report-btn">
+            <Ionicons
+              name={sharing ? "hourglass-outline" : "share-outline"}
+              size={20}
+              color={theme.colors.brand}
+            />
+          </Pressable>
           <Pressable onPress={handleDelete} style={styles.iconBtn} testID="delete-report-btn">
             <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
           </Pressable>
@@ -232,8 +250,16 @@ export default function ReportDetail() {
               color={speaking ? theme.colors.onBrand : theme.colors.brand}
             />
             <Text style={[styles.listenBtnText, speaking && { color: theme.colors.onBrand }]}>
-              {speaking ? "Stop" : "Listen"}
+              {speaking ? t("stop") : t("listen")}
             </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setShowVoicePicker(true)}
+            style={styles.voiceBtn}
+            testID="voice-picker-btn"
+          >
+            <Ionicons name="mic" size={18} color={theme.colors.brand} />
           </Pressable>
         </View>
 
@@ -354,6 +380,13 @@ export default function ReportDetail() {
       </SafeAreaView>
 
       <LanguagePicker visible={showPicker} onClose={() => setShowPicker(false)} />
+      <VoicePicker
+        visible={showVoicePicker}
+        onClose={() => setShowVoicePicker(false)}
+        languageCode={language.code}
+        languageName={language.native}
+        onSelect={(id) => setVoiceId(id)}
+      />
     </View>
   );
 }
@@ -419,6 +452,11 @@ const styles = StyleSheet.create({
   },
   listenBtnActive: { backgroundColor: theme.colors.brand },
   listenBtnText: { fontSize: theme.typography.base, color: theme.colors.brand, fontWeight: "700" },
+  voiceBtn: {
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: theme.colors.brandTertiary,
+    alignItems: "center", justifyContent: "center",
+  },
   langPillText: { flex: 1, fontSize: theme.typography.base, fontWeight: "600", color: theme.colors.onBrandTertiary },
   langPillSubtle: { fontWeight: "400", opacity: 0.7, fontSize: theme.typography.sm },
   translatingBar: {
@@ -495,6 +533,14 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   labRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  labName: { fontSize: theme.typography.lg, fontWeight: "600", color: theme.colors.onSurface, flex: 1, marginRight: 8 },
+  labValue: { fontSize: theme.typography["2xl"], fontWeight: "700", color: theme.colors.onSurface, marginTop: 6 },
+  labRange: { fontSize: theme.typography.sm, color: theme.colors.onSurfaceSecondary, marginTop: 2 },
+  labMeaning: { fontSize: theme.typography.base, color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.sm, lineHeight: 20 },
+  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.radius.pill, borderWidth: 1 },
+  statusBadgeText: { fontSize: theme.typography.sm, fontWeight: "700" },
+});
+ifyContent: "space-between", alignItems: "center" },
   labName: { fontSize: theme.typography.lg, fontWeight: "600", color: theme.colors.onSurface, flex: 1, marginRight: 8 },
   labValue: { fontSize: theme.typography["2xl"], fontWeight: "700", color: theme.colors.onSurface, marginTop: 6 },
   labRange: { fontSize: theme.typography.sm, color: theme.colors.onSurfaceSecondary, marginTop: 2 },
