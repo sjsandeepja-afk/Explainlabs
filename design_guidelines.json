@@ -1,0 +1,152 @@
+{
+  "app_name": "MediClear",
+  "personality": "1 iOS-Native Clean",
+  "personality_one_liner": "A calm, highly readable, and deeply accessible interface that replaces medical anxiety with clarity.",
+  "color": {
+    "surface": "#FAFAF9",
+    "onSurface": "#1C1917",
+    "surfaceSecondary": "#F5F5F4",
+    "onSurfaceSecondary": "#44403C",
+    "surfaceTertiary": "#E7E5E4",
+    "onSurfaceTertiary": "#57534E",
+    "surfaceInverse": "#1C1917",
+    "onSurfaceInverse": "#FAFAF9",
+    "brand": "#2E5A44",
+    "brandPrimary": "#2E5A44",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#3F7A5C",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#E2ECE7",
+    "onBrandTertiary": "#1E3A2C",
+    "success": "#285C42",
+    "onSuccess": "#FFFFFF",
+    "warning": "#8A6112",
+    "onWarning": "#FFFFFF",
+    "error": "#8A2E2E",
+    "onError": "#FFFFFF",
+    "info": "#4A524E",
+    "onInfo": "#FFFFFF",
+    "border": "#E7E5E4",
+    "borderStrong": "#D6D3D1",
+    "divider": "#E7E5E4"
+  },
+  "typography": {
+    "displayFontFamily": "Plus Jakarta Sans",
+    "textFontFamily": "Plus Jakarta Sans",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Use generous iOS-native padding for elderly accessibility. Ensure tap targets are large, cards are well-separated, and content avoids safe areas.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": 1,
+  "navigation": "bottom_tabs",
+  "icon_set": "Ionicons",
+  "glassmorphism": {
+    "enabled": true,
+    "do's": [
+      "Use for bottom tab bar to allow content scrolling beneath",
+      "Apply to sticky headers on the report detail page",
+      "Use on floating primary CTAs over scrollable lists"
+    ],
+    "dont's": [
+      "Never blur body content, lab values, or medication instructions",
+      "Avoid on form inputs and dense list items"
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Login",
+      "purpose": "A calm, reassuring entry point with simple Google Auth for elderly users.",
+      "states": {
+        "loading": "Centered spinner over the abstract health background with 'Preparing your secure space...'",
+        "empty": "N/A",
+        "error": "Failed to sign in toast over the login screen."
+      },
+      "layout": "Full bleed image background with vertical top-to-bottom scrim (transparent to 80% surfaceInverse). A large clear brand logo/wordmark at the top. Google Auth pill button pinned to the bottom 1/3 (above safe area) to ensure easy reach. High contrast text."
+    },
+    {
+      "name": "Dashboard",
+      "purpose": "Provides an immediate call-to-action for uploading reports, alongside today's medicine reminders and recent history.",
+      "states": {
+        "loading": "Skeleton loader for the reminders and reports lists.",
+        "empty": "Illustration of an empty clipboard and 'No reports uploaded yet. Tap the button above to get started.'",
+        "error": "Error loading history, with a simple 'Retry' button."
+      },
+      "layout": "Vertical scroll layout. Top section: Large 'Upload Prescription/Report' hero card (glass overlay on a soft medical photo). Middle section: 'Today's Medicines' horizontal scroll list. Bottom section: 'Recent Reports' vertical list (List items: document icon + date + short summary). Ensure a sticky CTA 'Upload New' at the bottom if the list gets long."
+    },
+    {
+      "name": "Upload Modal",
+      "purpose": "A full-screen, distraction-free sheet specifically guiding the user to upload via Camera, Gallery, or PDF.",
+      "states": {
+        "loading": "Full screen overlay: 'AI is analyzing your report...' with a calming spinner.",
+        "empty": "N/A",
+        "error": "Upload failed message with 'Try again' button."
+      },
+      "layout": "Presented as a modal or bottom sheet. Large, tap-friendly buttons (icon left, text right) for 'Take Photo', 'Choose from Gallery', and 'Upload PDF'. Simple guidance text at the top ('Ensure the text is clear and readable')."
+    },
+    {
+      "name": "Report Detail",
+      "purpose": "Breaks down complex medical data into a highly readable, bilingual format.",
+      "states": {
+        "loading": "Skeleton loader for the segmented sections.",
+        "empty": "N/A",
+        "error": "Unable to load report details."
+      },
+      "layout": "Sticky glass header with report name, date, and a Hindi/English language toggle switch. Below the header: segmented control (Summary, Medicines, Lab Values). 'Summary': Large text paragraph breaking down the report. 'Medicines': Card layout per medicine with dosage, timings, and purpose. 'Lab Values': List view with the metric name, user value, and a color-coded status badge (Normal=success, High=error, Low=warning)."
+    }
+  ],
+  "images": {
+    "login_background": {
+      "url": "https://images.unsplash.com/photo-1603277578692-c699f37c67d3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwxfHxjYWxtJTIwYWJzdHJhY3QlMjBncmVlbiUyMGhlYWx0aCUyMGJhY2tncm91bmR8ZW58MHx8fHwxNzgxNTA5NDE4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract soft green background"
+    },
+    "upload_hero_card": {
+      "url": "https://images.unsplash.com/photo-1578016981482-d4dd3db297b1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODF8MHwxfHNlYXJjaHwxfHxtZWRpY2FsJTIwZG9jdW1lbnQlMjBtaW5pbWFsaXN0JTIwcGhvdG98ZW58MHx8fHwxNzgxNTA5NDE4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Minimalist medical document flat lay"
+    },
+    "empty_state_reports": {
+      "url": "https://images.unsplash.com/photo-1663090996584-d5b387c11719?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2MzR8MHwxfHNlYXJjaHwxfHxlbXB0eSUyMGNsaXBib2FyZCUyMG1pbmltYWxpc3QlMjBncmVlbnxlbnwwfHx8fDE3ODE1MDk0MTh8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Empty clipboard on a green background"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Prioritize accessibility: Use Plus Jakarta Sans with generous line height and font scale (base: 14pt, display: 20-24pt). Touch targets MUST be a minimum of 44x44pt.",
+    "Strictly follow the color palette: Avoid ANY shades of blue, purple, or orange. Use the provided Sage Green ('#2E5A44') as the primary brand color to evoke trust and calm.",
+    "Implement the bilingual feature clearly: Include a visible toggle (Hindi / English) in the Report Detail view header. The AI translation text must have high contrast against its background.",
+    "Ensure the Lab Values breakdown uses the semantic status colors (success, warning, error) strictly for values within or outside normal ranges, NOT decoratively.",
+    "Implement the gradient scrim on the login_background image (transparent to 80% surfaceInverse vertically) so the Google Auth button is fully readable.",
+    "The Upload Hero Card on the dashboard should use an expo-image with a frosted glass overlay (expo-blur) or a brand-tinted overlay for text readability.",
+    "The primary action 'Upload' should always be sticky at the bottom or highly visible at the top of the dashboard so elderly users never have to hunt for it."
+  ]
+}
