@@ -10,6 +10,7 @@ import { theme } from "@/src/theme";
 import { useAuth, api } from "@/src/auth/AuthContext";
 import { useLanguage } from "@/src/i18n/LanguageContext";
 import LanguagePicker from "@/src/components/LanguagePicker";
+import ReferralCard from "@/src/components/ReferralCard";
 
 type BillingStatus = {
   free_used: number;
@@ -116,9 +117,13 @@ export default function Profile() {
             </View>
           ) : null}
 
+          {/* Referral card */}
+          <ReferralCard onCreditEarned={loadBilling} />
+
           <View style={styles.menu}>
             <MenuRow icon="document-text" label="My Reports" onPress={() => router.push("/(tabs)/history")} testID="menu-reports" />
             <MenuRow icon="alarm" label="Medicine Reminders" onPress={() => router.push("/(tabs)/reminders")} testID="menu-reminders" />
+            <MenuRow icon="receipt" label="Billing History" onPress={() => router.push("/billing-history" as any)} testID="menu-billing" />
             <MenuRow icon="shield-checkmark" label="Privacy & Data" onPress={() => {}} testID="menu-privacy" />
             <MenuRow icon="information-circle" label="About MediClear" onPress={() => {}} testID="menu-about" />
           </View>

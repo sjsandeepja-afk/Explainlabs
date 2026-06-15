@@ -111,6 +111,12 @@ class BillingStatus(BaseModel):
     price_per_scan: int
     price_monthly: int
     currency: str = "INR"
+    referral_code: Optional[str] = None
+    referrals_redeemed: int = 0
+
+
+class RedeemReferralIn(BaseModel):
+    code: str
 
 
 class OrderIn(BaseModel):
@@ -170,7 +176,29 @@ def billing_status_for(user: dict) -> BillingStatus:
         can_analyze=can,
         price_per_scan=PRICE_PER_SCAN,
         price_monthly=PRICE_MONTHLY,
+        referral_code=user.get("referral_code"),
+        referrals_redeemed=int(user.get("referrals_redeemed", 0) or 0),
     )
+
+
+def _new_referral_code() -> str:
+    """6-char uppercase alphanumeric, no confusing chars (0/O/1/I)."""
+    import secrets
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "".join(secrets.choice(alphabet) for _ in range(6))
+
+
+async def ensure_referral_code(user: dict) -> str:
+    if user.get("referral_code"):
+        return user["referral_code"]
+    for _ in range(8):
+        code = _new_referral_code()
+        existing = await db.users.find_one({"referral_code": code}, {"_id": 0, "user_id": 1})
+        if not existing:
+            await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"referral_code": code}})
+            user["referral_code"] = code
+            return code
+    raise HTTPException(status_code=500, detail="Could not allocate referral code")
 
 
 async def consume_quota(user: dict) -> str:
@@ -420,7 +448,35 @@ async def analyze_with_gemini(language_name: str, image_b64: Optional[str], mime
 # ---------------- Billing routes ----------------
 @api_router.get("/billing/status", response_model=BillingStatus)
 async def billing_status_route(user: dict = Depends(get_current_user)):
-    return billing_status_for(user)
+    # Auto-allocate referral code on first call
+    await ensure_referral_code(user)
+    fresh = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    return billing_status_for(fresh or user)
+
+
+@api_router.post("/referral/redeem", response_model=BillingStatus)
+async def redeem_referral(payload: RedeemReferralIn, user: dict = Depends(get_current_user)):
+    code = (payload.code or "").strip().upper()
+    if not code:
+        raise HTTPException(status_code=400, detail="Enter a code")
+    if user.get("referral_code") == code:
+        raise HTTPException(status_code=400, detail="You can't redeem your own code")
+    if user.get("referred_by"):
+        raise HTTPException(status_code=400, detail="You've already redeemed a referral code")
+    referrer = await db.users.find_one({"referral_code": code}, {"_id": 0})
+    if not referrer:
+        raise HTTPException(status_code=404, detail="Invalid referral code")
+    # +1 paid credit (bonus scan) for both sides
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {"referred_by": referrer["user_id"]}, "$inc": {"paid_credits": 1}},
+    )
+    await db.users.update_one(
+        {"user_id": referrer["user_id"]},
+        {"$inc": {"paid_credits": 1, "referrals_redeemed": 1}},
+    )
+    fresh = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    return billing_status_for(fresh or user)
 
 
 def _upi_uri(amount: int, note: str, txn_ref: str) -> str:
@@ -721,6 +777,7 @@ async def setup_indexes():
     try:
         await db.users.create_index("email", unique=True)
         await db.users.create_index("user_id", unique=True)
+        await db.users.create_index("referral_code", unique=True, sparse=True)
         await db.user_sessions.create_index("session_token", unique=True)
         await db.user_sessions.create_index("user_id")
         await db.user_sessions.create_index("expires_at", expireAfterSeconds=0)
