@@ -74,7 +74,7 @@ export default function Profile() {
                 color={status?.is_subscribed ? theme.colors.onBrand : theme.colors.brand}
               />
               <Text style={[styles.billingTitle, status?.is_subscribed && { color: theme.colors.onBrand }]}>
-                {status?.is_subscribed ? "Subscribed" : "MediClear Free"}
+                {status?.is_subscribed ? "Subscribed" : "ExplainReports Free"}
               </Text>
               <Ionicons name="chevron-forward" size={18} color={status?.is_subscribed ? theme.colors.onBrand : theme.colors.onSurfaceTertiary} />
             </View>
@@ -125,7 +125,7 @@ export default function Profile() {
             <MenuRow icon="alarm" label="Medicine Reminders" onPress={() => router.push("/(tabs)/reminders")} testID="menu-reminders" />
             <MenuRow icon="receipt" label="Billing History" onPress={() => router.push("/billing-history" as any)} testID="menu-billing" />
             <MenuRow icon="shield-checkmark" label="Privacy & Data" onPress={() => {}} testID="menu-privacy" />
-            <MenuRow icon="information-circle" label="About MediClear" onPress={() => {}} testID="menu-about" />
+            <MenuRow icon="information-circle" label="About ExplainReports" onPress={() => {}} testID="menu-about" />
           </View>
 
           <Pressable onPress={handleSignOut} style={styles.signOut} testID="signout-button">
@@ -134,7 +134,7 @@ export default function Profile() {
           </Pressable>
 
           <Text style={styles.disclaimer}>
-            MediClear is an AI assistant and not a substitute for medical advice.{"\n"}
+            ExplainReports is an AI assistant and not a substitute for medical advice.{"\n"}
             Always consult your doctor for treatment decisions.
           </Text>
         </ScrollView>

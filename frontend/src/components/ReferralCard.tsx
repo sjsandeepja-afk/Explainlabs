@@ -51,7 +51,7 @@ export default function ReferralCard({ onCreditEarned }: Props) {
 
   const shareCode = async () => {
     if (!status?.referral_code) return;
-    const text = `Try MediClear — AI explains your prescriptions & lab reports in your language. Use my code ${status.referral_code} to get 1 free scan! 📄✨`;
+    const text = `Try ExplainReports — AI explains your prescriptions & lab reports in your language. Use my code ${status.referral_code} to get 1 free scan! 📄✨`;
     try {
       if (Platform.OS === "web") {
         // @ts-ignore

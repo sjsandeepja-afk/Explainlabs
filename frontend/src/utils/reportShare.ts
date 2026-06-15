@@ -87,7 +87,7 @@ function buildHtml(analysis: Analysis, languageNative: string, createdAt: string
   <html>
     <head>
       <meta charset="utf-8" />
-      <title>${esc(analysis.title || "MediClear Report")}</title>
+      <title>${esc(analysis.title || "ExplainReports")}</title>
       <style>
         * { box-sizing: border-box; }
         body { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; color: #1C1917; margin: 0; padding: 32px; }
@@ -115,7 +115,7 @@ function buildHtml(analysis: Analysis, languageNative: string, createdAt: string
     </head>
     <body>
       <div class="header">
-        <div class="brand">MEDICLEAR</div>
+        <div class="brand">EXPLAINREPORTS</div>
         <h1>${esc(analysis.title || "Medical Report")}</h1>
         <div class="meta">${esc(date)} · ${esc(languageNative)}</div>
       </div>

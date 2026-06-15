@@ -141,7 +141,7 @@ export default function Login() {
               <Ionicons name="chevron-down" size={14} color={theme.colors.onSurfaceInverse} />
             </Pressable>
           </View>
-          <Text style={styles.brand}>MediClear</Text>
+          <Text style={styles.brand}>ExplainReports</Text>
           <Text style={styles.tagline}>Apni prescription aur lab reports ko {"\n"}simple bhasha mein samjhein</Text>
         </View>
 

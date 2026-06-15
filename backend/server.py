@@ -38,7 +38,7 @@ EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/ses
 
 # Billing config
 MERCHANT_UPI_ID = os.environ.get("MERCHANT_UPI_ID", "mediclear@upi")
-MERCHANT_NAME = os.environ.get("MERCHANT_NAME", "MediClear")
+MERCHANT_NAME = os.environ.get("MERCHANT_NAME", "ExplainReports")
 PRICE_PER_SCAN = int(os.environ.get("PRICE_PER_SCAN", "5"))
 PRICE_MONTHLY = int(os.environ.get("PRICE_MONTHLY", "49"))
 FREE_QUOTA = int(os.environ.get("FREE_QUOTA", "3"))
@@ -250,7 +250,7 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
 # ---------------- Auth routes ----------------
 @api_router.get("/")
 async def root():
-    return {"message": "MediClear API", "ok": True}
+    return {"message": "ExplainReports API", "ok": True}
 
 
 @api_router.post("/auth/google")
@@ -496,10 +496,10 @@ async def create_order(payload: OrderIn, user: dict = Depends(get_current_user))
     plan = (payload.plan or "").lower()
     if plan == "scan":
         amount = PRICE_PER_SCAN
-        note = f"MediClear 1 scan credit"
+        note = f"ExplainReports 1 scan credit"
     elif plan == "monthly":
         amount = PRICE_MONTHLY
-        note = f"MediClear monthly subscription"
+        note = f"ExplainReports monthly subscription"
     else:
         raise HTTPException(status_code=400, detail="Invalid plan")
 
