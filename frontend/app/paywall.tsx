@@ -18,6 +18,8 @@ import QRCode from "react-native-qrcode-svg";
 
 import { theme } from "@/src/theme";
 import { useAuth, api } from "@/src/auth/AuthContext";
+import ResponsiveContainer from "@/src/components/ResponsiveContainer";
+import { useBreakpoint } from "@/src/hooks/useBreakpoint";
 
 type BillingStatus = {
   free_used: number;
@@ -49,6 +51,11 @@ export default function Paywall() {
   const router = useRouter();
   const params = useLocalSearchParams<{ reason?: string }>();
   const { token } = useAuth();
+  const { width, shortest } = useBreakpoint();
+
+  // Scale QR to ~55% of viewport's short edge, clamped 180-360
+  const qrSize = Math.round(Math.max(180, Math.min(360, shortest * 0.55)));
+  void width; // keep dep for re-render on resize
 
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -185,6 +192,7 @@ export default function Paywall() {
           <View style={{ width: 36 }} />
         </View>
 
+        <ResponsiveContainer maxWidth={560}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {step === "plans" && (
             <>
@@ -269,7 +277,7 @@ export default function Paywall() {
                 <View style={styles.qrInner}>
                   <QRCode
                     value={order.upi_uri}
-                    size={200}
+                    size={qrSize}
                     color={theme.colors.onSurface}
                     backgroundColor="#FFFFFF"
                   />
@@ -356,6 +364,7 @@ export default function Paywall() {
             </View>
           )}
         </ScrollView>
+        </ResponsiveContainer>
       </SafeAreaView>
     </View>
   );

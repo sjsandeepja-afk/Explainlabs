@@ -39,6 +39,7 @@ type Reminder = {
 export default function Dashboard() {
   const { user, token } = useAuth();
   const router = useRouter();
+  useBreakpoint(); // re-render on rotation / fold
   const [reports, setReports] = useState<Report[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,6 +77,7 @@ export default function Dashboard() {
   return (
     <View style={styles.container} testID="dashboard-screen">
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+        <ResponsiveContainer>
         <View style={styles.header}>
           <View>
             <Text style={styles.greet}>Namaste 🙏</Text>
@@ -231,6 +233,7 @@ export default function Dashboard() {
 
           <View style={{ height: 96 }} />
         </ScrollView>
+        </ResponsiveContainer>
       </SafeAreaView>
 
       <Pressable
@@ -274,6 +277,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: theme.spacing.xl, paddingBottom: theme.spacing.xl },
   heroCard: {
     height: 180,
+    minHeight: 180,
     borderRadius: theme.radius.lg,
     overflow: "hidden",
     marginBottom: theme.spacing.xl,
