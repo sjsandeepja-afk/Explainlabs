@@ -15,6 +15,7 @@ import { useFocusEffect } from "@react-navigation/native";
 
 import { theme } from "@/src/theme";
 import { useAuth, api } from "@/src/auth/AuthContext";
+import ResponsiveContainer from "@/src/components/ResponsiveContainer";
 
 type Report = {
   id: string;
@@ -61,6 +62,7 @@ export default function History() {
   return (
     <View style={styles.container} testID="history-screen">
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+        <ResponsiveContainer>
         <View style={styles.header}>
           <Text style={styles.title}>Your Reports</Text>
           <Text style={styles.subtitle}>{reports.length} saved</Text>
@@ -161,6 +163,7 @@ export default function History() {
           )}
           <View style={{ height: 80 }} />
         </ScrollView>
+        </ResponsiveContainer>
       </SafeAreaView>
     </View>
   );

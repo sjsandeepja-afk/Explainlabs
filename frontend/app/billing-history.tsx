@@ -14,6 +14,7 @@ import { useRouter } from "expo-router";
 
 import { theme } from "@/src/theme";
 import { useAuth, api } from "@/src/auth/AuthContext";
+import ResponsiveContainer from "@/src/components/ResponsiveContainer";
 
 type Order = {
   id: string;
@@ -55,6 +56,7 @@ export default function BillingHistory() {
   return (
     <View style={styles.container} testID="billing-history-screen">
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+        <ResponsiveContainer>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.iconBtn} testID="back-btn">
             <Ionicons name="chevron-back" size={22} color={theme.colors.onSurface} />
@@ -126,6 +128,7 @@ export default function BillingHistory() {
             ))
           )}
         </ScrollView>
+        </ResponsiveContainer>
       </SafeAreaView>
     </View>
   );

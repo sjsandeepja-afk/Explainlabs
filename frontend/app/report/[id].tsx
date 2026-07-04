@@ -16,6 +16,7 @@ import { theme } from "@/src/theme";
 import { useAuth, api } from "@/src/auth/AuthContext";
 import { useLanguage, useT } from "@/src/i18n/LanguageContext";
 import LanguagePicker from "@/src/components/LanguagePicker";
+import ResponsiveContainer from "@/src/components/ResponsiveContainer";
 
 type Analysis = {
   document_type: string;
@@ -200,6 +201,7 @@ export default function ReportDetail() {
   return (
     <View style={styles.container} testID="report-detail-screen">
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+        <ResponsiveContainer>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.iconBtn} testID="back-btn">
             <Ionicons name="chevron-back" size={22} color={theme.colors.onSurface} />
@@ -377,6 +379,7 @@ export default function ReportDetail() {
 
           <View style={{ height: 40 }} />
         </ScrollView>
+        </ResponsiveContainer>
       </SafeAreaView>
 
       <LanguagePicker visible={showPicker} onClose={() => setShowPicker(false)} />

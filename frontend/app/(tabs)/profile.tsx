@@ -11,6 +11,7 @@ import { useAuth, api } from "@/src/auth/AuthContext";
 import { useLanguage } from "@/src/i18n/LanguageContext";
 import LanguagePicker from "@/src/components/LanguagePicker";
 import ReferralCard from "@/src/components/ReferralCard";
+import ResponsiveContainer from "@/src/components/ResponsiveContainer";
 
 type BillingStatus = {
   free_used: number;
@@ -46,6 +47,7 @@ export default function Profile() {
   return (
     <View style={styles.container} testID="profile-screen">
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
+        <ResponsiveContainer>
         <ScrollView contentContainerStyle={styles.scroll}>
           <Text style={styles.title}>Profile</Text>
 
@@ -138,6 +140,7 @@ export default function Profile() {
             Always consult your doctor for treatment decisions.
           </Text>
         </ScrollView>
+        </ResponsiveContainer>
       </SafeAreaView>
       <LanguagePicker visible={showPicker} onClose={() => setShowPicker(false)} />
     </View>

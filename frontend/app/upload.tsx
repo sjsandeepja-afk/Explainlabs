@@ -18,6 +18,7 @@ import { theme } from "@/src/theme";
 import { useAuth, api } from "@/src/auth/AuthContext";
 import { useLanguage } from "@/src/i18n/LanguageContext";
 import LanguagePicker from "@/src/components/LanguagePicker";
+import ResponsiveContainer from "@/src/components/ResponsiveContainer";
 
 export default function UploadModal() {
   const router = useRouter();
@@ -138,6 +139,7 @@ export default function UploadModal() {
   return (
     <View style={styles.container} testID="upload-modal">
       <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+        <ResponsiveContainer maxWidth={640}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.closeBtn} testID="close-upload">
             <Ionicons name="close" size={22} color={theme.colors.onSurface} />
@@ -209,6 +211,7 @@ export default function UploadModal() {
             <Text style={styles.tip}>• Crop to just the report if possible</Text>
           </View>
         </ScrollView>
+        </ResponsiveContainer>
       </SafeAreaView>
 
       {analyzing ? (
